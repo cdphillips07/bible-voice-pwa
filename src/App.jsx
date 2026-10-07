@@ -118,6 +118,7 @@ export default function App() {
   const [inputMode,       setInputMode]       = useState("text");
   const [liveTranscript,  setLiveTranscript]  = useState("");
   const [error,           setError]           = useState("");
+  const [shareSuccess,    setShareSuccess]    = useState(false);
 
   const audioRef       = useRef(null);
   const recognitionRef = useRef(null);
@@ -171,13 +172,36 @@ export default function App() {
     }
   };
 
+  // ── Share answer ──
+  const shareAnswer = async () => {
+    const shareText = `✦ The Living Word\n\nQ: ${question}\n\n${answer}\n\nGet Scripture guidance spoken to you: https://apps.apple.com/us/app/id6803211599`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ text: shareText });
+        setShareSuccess(true);
+        setTimeout(() => setShareSuccess(false), 2000);
+      } catch (err) {
+        // User cancelled share — no error needed
+      }
+    } else {
+      // Fallback: copy to clipboard
+      try {
+        await navigator.clipboard.writeText(shareText);
+        setShareSuccess(true);
+        setTimeout(() => setShareSuccess(false), 2000);
+      } catch (err) {
+        setError("Unable to share. Please copy the text manually.");
+      }
+    }
+  };
+
   // ── Ask flow ──
   const askBible = async (q) => {
     const finalQ = (q || question).trim();
     if (!finalQ) return;
 
     setLoading(true);
-    setAnswer(""); setAudioUrl(null); setError("");
+    setAnswer(""); setAudioUrl(null); setError(""); setShareSuccess(false);
 
     try {
       const askRes = await fetch("https://livingword.claytonphillips.com/.netlify/functions/ask", {
@@ -279,7 +303,7 @@ export default function App() {
           ASK THE SCRIPTURE
         </h2>
 
-        {/* Input mode toggle — shown when speech is supported */}
+        {/* Input mode toggle */}
         {speechSupported && (
           <div style={{
             display: "flex", marginBottom: 20,
@@ -398,6 +422,7 @@ export default function App() {
           </div>
         )}
 
+        {/* ANSWER SECTION */}
         {displayedAnswer && (
           <div style={{
             marginTop: 28, paddingTop: 24,
@@ -434,6 +459,34 @@ export default function App() {
               }}>
                 <TypingDots />
                 <span>PREPARING YOUR VOICE…</span>
+              </div>
+            )}
+
+            {/* SHARE BUTTON — appears once answer is fully typed */}
+            {displayedAnswer.length === answer.length && answer && (
+              <div style={{ marginTop: 20, animation: "fadeIn 0.4s ease" }}>
+                <button
+                  onClick={shareAnswer}
+                  style={{
+                    width: "100%",
+                    background: "transparent",
+                    border: "1px solid rgba(201,168,76,0.35)",
+                    color: shareSuccess ? "#c9a84c" : "#8a7a5a",
+                    padding: "11px",
+                    fontSize: 11, letterSpacing: 3,
+                    cursor: "pointer",
+                    fontFamily: "'Georgia', serif",
+                    textTransform: "uppercase",
+                    borderRadius: 1,
+                    transition: "all 0.3s",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                  }}
+                >
+                  {shareSuccess ? "✓  SHARED" : "✉  SHARE THIS SCRIPTURE"}
+                </button>
               </div>
             )}
           </div>
