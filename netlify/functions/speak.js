@@ -18,7 +18,7 @@ exports.handler = async (event) => {
   const voiceId   = process.env.ELEVENLABS_VOICE_ID;
 
   if (!elevenKey || !voiceId) {
-    return { statusCode: 500, body: JSON.stringify({ error: "Missing ElevenLabs credentials" }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "Missing ElevenLabs credentials", hasKey: !!elevenKey, hasVoice: !!voiceId }) };
   }
 
   try {
@@ -45,8 +45,17 @@ exports.handler = async (event) => {
 
     if (!response.ok) {
       const err = await response.text();
-      console.error("ElevenLabs error:", err);
-      return { statusCode: 502, body: JSON.stringify({ error: "Voice API error", detail: err }) };
+      console.error("ElevenLabs error status:", response.status);
+      console.error("ElevenLabs error body:", err);
+      return { 
+        statusCode: 502, 
+        body: JSON.stringify({ 
+          error: "Voice API error", 
+          status: response.status,
+          detail: err,
+          voiceIdUsed: voiceId.substring(0, 6) + "..."
+        }) 
+      };
     }
 
     const arrayBuffer = await response.arrayBuffer();
@@ -60,6 +69,6 @@ exports.handler = async (event) => {
 
   } catch (err) {
     console.error("Function error:", err);
-    return { statusCode: 500, body: JSON.stringify({ error: "Internal server error" }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "Internal server error", detail: err.message }) };
   }
 };
