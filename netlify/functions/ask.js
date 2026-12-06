@@ -1,7 +1,3 @@
-// netlify/functions/ask.js
-// Streams Claude's response back to the browser sentence by sentence
-// so text appears immediately without waiting for the full answer.
-
 const SYSTEM_PROMPT = `You are a wise, warm biblical counselor with deep knowledge of Scripture.
 When someone asks what the Bible says about a situation or topic:
 1. Give a direct, compassionate answer grounded in Scripture
@@ -33,19 +29,16 @@ exports.handler = async (event) => {
   }
 
   try {
-    // Use streaming endpoint
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
-        "anthropic-beta": "messages-2023-12-15",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: "claude-haiku-4-5-20251001",
         max_tokens: 300,
-        stream: true,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: question.trim() }],
       }),
@@ -54,37 +47,11 @@ exports.handler = async (event) => {
     if (!response.ok) {
       const err = await response.text();
       console.error("Anthropic error:", err);
-      return { statusCode: 502, body: JSON.stringify({ error: "Upstream API error" }) };
+      return { statusCode: 502, body: JSON.stringify({ error: "Upstream API error", detail: err }) };
     }
 
-    // Read the full streamed response and collect all text deltas
-    const reader  = response.body.getReader();
-    const decoder = new TextDecoder();
-    let fullText  = "";
-    let buffer    = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop(); // keep incomplete line in buffer
-
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const data = line.slice(6).trim();
-        if (data === "[DONE]") continue;
-        try {
-          const parsed = JSON.parse(data);
-          if (parsed.type === "content_block_delta" && parsed.delta?.type === "text_delta") {
-            fullText += parsed.delta.text;
-          }
-        } catch { /* skip malformed lines */ }
-      }
-    }
-
-    const answer = fullText.trim() || "I couldn't find an answer at this time.";
+    const data = await response.json();
+    const answer = data.content?.[0]?.text?.trim() || "I couldn't find an answer at this time.";
 
     return {
       statusCode: 200,
@@ -94,6 +61,6 @@ exports.handler = async (event) => {
 
   } catch (err) {
     console.error("Function error:", err);
-    return { statusCode: 500, body: JSON.stringify({ error: "Internal server error" }) };
+    return { statusCode: 500, body: JSON.stringify({ error: "Internal server error", detail: err.message }) };
   }
 };
